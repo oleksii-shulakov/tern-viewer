@@ -74,4 +74,7 @@ body.capture .panel:not(.keep){display:none!important}body.capture #tabs{display
 </div>
 
 <div class="panel keep" id="tabs"><button class="tab on" data-mode="asm" data-i18n="tabAsm">Assembly</button><button class="tab" data-mode="lau" data-i18n="tabLau">Launch</button></div>
-<script type="module" src="app.js"></script></body></html>
+<script>(function(){function f(m){var l=document.getElementById('loading');if(l)l.textContent='⚠ '+m+' (F12 → Console)'}
+addEventListener('error',function(e){var t=e.target;f(t&&t.src?'Cannot load '+t.src.split('/').pop():(e.message||'Error'))},true);
+addEventListener('unhandledrejection',function(e){f(e.reason&&e.reason.message||String(e.reason))})})();</script>
+<script type="module" src="app.js?v=3"></script></body></html>

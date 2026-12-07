@@ -48,8 +48,10 @@ function setup(man,buf){
   }
   return {P,unit,sledG,capG,gxG,smaG,hullEdges};
 }
-window.__scene=Promise.all([fetch('scene.json').then(r=>r.json()),fetch('scene.b64.txt').then(r=>r.text()).then(t=>{const bin=atob(t),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer})]).then(([man,buf])=>({man,buf}));
-const sd=await window.__scene;const S=setup(sd.man,sd.buf);
+const get=u=>fetch(u).then(r=>{if(!r.ok)throw new Error('Missing file '+u+' (HTTP '+r.status+')');return r});
+window.__scene=Promise.all([get('scene.json').then(r=>r.json()),get('scene.b64.txt').then(r=>r.text()).then(t=>{const bin=atob(t),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer})]).then(([man,buf])=>({man,buf}));
+let sd;try{sd=await window.__scene}catch(e){const l=$('loading');if(l)l.textContent='⚠ '+e.message;throw e}
+const S=setup(sd.man,sd.buf);
 {const th=makeThruster(34);th.group.position.set(135,0,-38);th.group.rotation.z=Math.PI;th.prop.rotation.x=.4;root.add(th.group);}   // motor at the stern (X≈0 end), prop facing aft
 const {P}=S;
 // calmer palette: supports neutral grey, battery supports darker
