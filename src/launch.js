@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {t as tr,tt} from './i18n.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {makeThruster} from './thruster.js';
 export const DUR=44;
@@ -81,10 +82,10 @@ export async function init(capture){
   // boat
   matHull=new THREE.MeshStandardMaterial({color:0xe3e8ee,roughness:.45,metalness:.02,side:THREE.FrontSide});
   matLid=new THREE.MeshStandardMaterial({color:0xbfc8d3,roughness:.5,metalness:.02,side:THREE.FrontSide});
-  boat=new THREE.Group();root.add(boat);boatLocal=new THREE.Group();boatLocal.position.set(-CX,-CY,0);boat.add(boatLocal);
+  boat=new THREE.Group();root.add(boat);boatLocal=new THREE.Group();boatLocal.position.set(CX,CY,0);boatLocal.rotation.z=Math.PI;boat.add(boatLocal);   // hull turned 180°: pointed bow to travel direction, motors aft
   for(const dy of[0,260]){
     const h=new THREE.Mesh(geo.hull,matHull);h.position.y=dy;const l=new THREE.Mesh(geo.lid,matLid);l.position.y=dy;boatLocal.add(h,l);
-    const th=makeThruster(22);th.group.position.set(612,dy,-38);boatLocal.add(th.group);props.push({p:th.prop,disc:th.disc,dir:dy?-1:1,dy});
+    const th=makeThruster(34);th.group.position.set(135,dy,-38);th.group.rotation.z=Math.PI;boatLocal.add(th.group);props.push({p:th.prop,disc:th.disc,dir:dy?-1:1,dy:260-dy});
   }
   const alu=new THREE.MeshStandardMaterial({color:0x9aa4b0,roughness:.45,metalness:.25});
   for(const bx of[210,520]){const b=new THREE.Mesh(new THREE.BoxGeometry(20,340,20),alu);b.position.set(bx,130,138.4);boatLocal.add(b);
@@ -104,11 +105,11 @@ export async function init(capture){
   $('l-play').onclick=()=>{if(t>=DUR-.01)t=0;playing=!playing;sync()};$('l-seek').max=DUR*100;$('l-seek').oninput=e=>{t=e.target.value/100};
   $('l-speed').onchange=e=>{speed=+e.target.value};$('l-auto').onclick=()=>{ui.auto=!ui.auto;sync()};
   $('l-ghost').onchange=e=>{ui.ghost=e.target.checked;sync()};$('l-wave').onchange=e=>{ui.wave=+e.target.value;rigCache=null};
-  document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{t=+b.dataset.lt;ui.auto=true;sync()});
+  $('l-steps').onchange=e=>{t=+e.target.value;ui.auto=true;sync();e.target.blur()};
   window.__L={boat,water,scene,renderer};addEventListener("resize",resize);sync();resize();
   playing=!capture;last=performance.now();requestAnimationFrame(tick);
 }
-const CAPS=[[0,'Готовий катамаран TERN-0 на стропах над водою'],[4.8,'Спуск на воду'],[9.3,'Торкається води · осадка ≈95 мм (розрахунок на ≈14 кг)'],[13.4,'Стропи знято · запуск двигунів'],[16,'Іде на хвилях · місячна ніч'],[26,'Крутіть мишкою, повзунок — перемотування']];
+const CAPT=[0,4.8,9.3,13.4,16,26],LSTEP=[0,4.8,9.3,13.4,20,32];
 function sync(){$('l-play').textContent=playing?'⏸':'▶';$('l-auto').classList.toggle('on',ui.auto);$('l-ghost').checked=ui.ghost;
   for(const m of[matHull,matLid]){m.transparent=ui.ghost;m.opacity=ui.ghost?.22:1;m.depthWrite=!ui.ghost}}
 function resize(){if(!renderer)return;const c=$('cL'),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
@@ -141,7 +142,7 @@ function render(){
   if(ui.auto)camAt(t,P);controls.update();
   sky.position.copy(camera.position);stars.position.copy(camera.position);moon.position.copy(camera.position).addScaledVector(moon.userData.dir,11000);
   renderer.render(scene,camera);
-  const c2=[...CAPS].reverse().find(x=>t>=x[0]);$('l-cap').textContent=c2?c2[1]:'';$('l-seek').value=t*100;$('l-tm').textContent=t.toFixed(1)+' / '+DUR+' с';
+  let ci=-1;CAPT.forEach((x,i)=>{if(t>=x)ci=i});$('l-cap').textContent=ci>=0?tt('capL',ci):'';{let si=0;LSTEP.forEach((x,i)=>{if(t>=x)si=i});const sel=$('l-steps');if(document.activeElement!==sel&&sel.selectedIndex!==si)sel.selectedIndex=si}$('l-seek').value=t*100;$('l-tm').textContent=t.toFixed(1)+' / '+DUR+' '+tr('sec');
 }
 function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(active){if(playing){t+=dt*speed;if(t>=DUR){t=DUR;playing=false;sync()}}render()}requestAnimationFrame(tick)}
 export function setActive(a){active=a;last=performance.now();if(a)resize()}

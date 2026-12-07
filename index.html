@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="uk"><head><meta charset="utf-8"><title>TERN · анімація складання гермобоксу</title>
+<html lang="en"><head><meta charset="utf-8"><title>TERN · анімація складання гермобоксу</title>
 <meta name="description" content="TERN (Крячок): інтерактивна 3D-анімація складання гермобоксу Pixhawk і спуску катамарана на воду."><meta property="og:title" content="TERN · гермобокс і спуск на воду"><meta property="og:description" content="Інтерактивна 3D-анімація: складання гермобоксу та спуск катамарана на воду."><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#0e1217;--panel:rgba(22,28,36,.84);--fg:#e8edf3;--mut:#9aa7b6;--acc:#ffb02e;--line:rgba(255,255,255,.12)}
@@ -8,11 +8,8 @@
 body[data-mode=asm] #lauUI,body[data-mode=asm] #cL{display:none}body[data-mode=lau] #asmUI,body[data-mode=lau] #c{display:none}
 #tabs{right:12px;top:12px;display:flex;gap:6px;padding:6px}
 .panel{position:fixed;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-#top{left:12px;top:12px;right:12px;max-width:640px;font-weight:600;font-size:15px}
-#top small{display:block;color:var(--mut);font-weight:400;font-size:12px}
-#side{right:12px;top:64px;width:210px;display:flex;flex-direction:column;gap:8px;font-size:13px}
-#side b{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
-#bar{left:12px;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px}
+#top{left:12px;top:12px;right:12px;max-width:620px;font-weight:600;font-size:15px;display:flex;flex-direction:column;gap:6px}
+#bar,#l-bar{left:12px;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px}
 .tab.on,.row button.on{}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 button,select{font:inherit;color:var(--fg);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
@@ -20,39 +17,61 @@ button.on{background:var(--acc);color:#1a1200;border-color:var(--acc)}
 #play{width:40px;font-size:16px;padding:4px 0}
 #seek{flex:1;min-width:140px;accent-color:var(--acc)}
 label{display:flex;gap:6px;align-items:center;cursor:pointer}
-.chips{display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--mut);font-size:12px}
 .chips i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 #loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--mut)}
 body.capture .panel:not(.keep){display:none!important}body.capture #tabs{display:none}
-@media(max-width:700px){#side{top:auto;bottom:128px;width:auto;left:12px;flex-direction:row;flex-wrap:wrap}#top{right:12px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.menu{right:12px;top:64px;width:220px;font-size:13px;padding:0}
+.menu summary{list-style:none;cursor:pointer;padding:9px 12px;font-weight:600;display:flex;align-items:center;gap:8px;user-select:none}
+.menu summary::-webkit-details-marker{display:none}
+.menu summary::before{content:"\2630";color:var(--acc)}
+.menu[open] summary{border-bottom:1px solid var(--line)}
+.mbody{display:flex;flex-direction:column;gap:9px;padding:10px 12px 12px}
+.mbody b{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.mbody label{justify-content:space-between}
+.mbody select,.mbody button{width:100%}
+.mbody label select{width:auto}
+.mbody .row button{flex:1;padding:5px 6px}
+.note{color:var(--mut);font-size:11.5px;line-height:1.35}
+.chips{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);font-size:12px;font-weight:400}
+#steps,#l-steps{max-width:170px}
+@media(max-width:700px){#tabs{top:auto;bottom:70px;right:auto;left:12px}.menu{top:auto;bottom:122px;right:12px;width:200px}#top{right:12px}#steps,#l-steps{max-width:120px}#tm,#l-tm{display:none}}
 </style></head><body data-mode="asm">
 <canvas id="c"></canvas><canvas id="cL"></canvas>
-<div id="loading">Завантаження моделі…</div>
-<div id="asmUI"><div class="panel keep" id="top"><span id="cap"></span><small>TERN · гермобокс v2 · спрощені моделі модулів (габарити), розміри труби/плати/ребер — з проєкту</small></div>
-<div class="panel" id="side">
- <b>Корпус</b><div class="row"><button data-hull="ghost">прозорий</button><button data-hull="solid">суцільний</button><button data-hull="hidden">сховати</button></div>
- <label><input type="checkbox" id="lid" checked>Кришка корпусу</label>
- <label><input type="checkbox" id="pack" checked>АКБ 4S6P і її ребра</label>
- <label><input type="checkbox" id="xray" checked>Прозора труба</label>
- <div class="chips"><span><i style="background:#2d3238"></i>Pixhawk 6C</span><span><i style="background:#1f8a4c"></i>RFD868x</span><span><i style="background:#24476b"></i>RP4TD</span><span><i style="background:#f2a33a"></i>кришка</span><span><i style="background:#e8453c"></i>нові ребра</span><span><i style="background:#f58518"></i>ребра АКБ</span><span><i style="background:#c9a227"></i>GX16/SMA</span></div>
+<div id="loading" data-i18n="loading">Loading model…</div>
+
+<div id="asmUI">
+<div class="panel keep" id="top"><span id="cap"></span>
+ <div class="chips"><span><i style="background:#8fb8de"></i><span data-i18n="chModule">Control module</span></span><span><i style="background:#3b82c4"></i><span data-i18n="chBattery">Battery</span></span><span><i style="background:#ff5a4d"></i><span data-i18n="chWires">Wires</span></span></div></div>
+<details class="panel menu" id="menuA"><summary data-i18n="menu">Options</summary><div class="mbody">
+ <b data-i18n="hull">Hull</b>
+ <div class="row"><button data-hull="ghost" data-i18n="hullGhost">transparent</button><button data-hull="solid" data-i18n="hullSolid">solid</button><button data-hull="hidden" data-i18n="hullHidden">hide</button></div>
+ <label><span data-i18n="battery">Battery</span><input type="checkbox" id="pack" checked></label>
+ <label><span data-i18n="wires">Wires</span><input type="checkbox" id="wires" checked></label>
+ <label><span data-i18n="lid">Hull lid</span><input type="checkbox" id="lid" checked></label>
+ <label><span data-i18n="speed">Speed</span><select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+ <button id="autocam" class="on" data-i18n="auto">Auto camera</button>
+ <label><span data-i18n="lang">Language</span><select class="lang"></select></label>
+ <div class="note" data-i18n="note">Schematic model: shapes and proportions are simplified.</div>
+</div></details>
+<div class="panel" id="bar"><div class="row"><button id="play" aria-label="Play">▶</button><input type="range" id="seek" min="0" value="0"><span id="tm" style="color:var(--mut);min-width:80px;text-align:right"></span>
+ <select id="steps" aria-label="Steps"><option value="0" data-i18n="sStart">Start</option><option value="3.6" data-i18n="sSupports">Supports</option><option value="9" data-i18n="sBoard">Electronics</option><option value="14.3" data-i18n="sCap">Cap</option><option value="19" data-i18n="sInstall">Install</option><option value="31" data-i18n="sConnect">Connect</option><option value="34.8" data-i18n="sLid">Lid</option><option value="41" data-i18n="s360">360° view</option></select></div></div>
 </div>
-<div class="panel" id="bar">
- <div class="row"><button id="play">▶</button><input type="range" id="seek" min="0" value="0"><span id="tm" style="color:var(--mut);min-width:90px;text-align:right"></span>
-  <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><button id="autocam" class="on">авто-камера</button></div>
- <div class="row"><button data-t="0">Старт</button><button data-t="3.6">Ребра</button><button data-t="9">Плата в трубу</button><button data-t="14.3">Кришка</button><button data-t="19">Опускання</button><button data-t="25.6">Зсув</button><button data-t="31">Рознімачі</button><button data-t="34.8">Кришка корпусу</button><button data-t="41">Огляд 360°</button></div>
-</div>
-</div>
+
 <div id="lauUI">
-<div class="panel keep" id="l-top" style="left:12px;top:12px;max-width:640px;font-weight:600;font-size:15px"><span id="l-cap"></span><small style="display:block;color:var(--mut);font-weight:400;font-size:12px">TERN-0 · схематична сцена: двигуни, осадка й хвилі змодельовані спрощено</small></div>
-<div class="panel" id="l-side" style="right:12px;top:64px;width:210px;display:flex;flex-direction:column;gap:8px;font-size:13px">
- <label><input type="checkbox" id="l-ghost">Прозорі корпуси</label>
- <label>Хвилі <select id="l-wave"><option value="0.5">малі</option><option value="1" selected>середні</option><option value="1.6">великі</option></select></label>
+<div class="panel keep" id="l-top" style="left:12px;top:12px;right:12px;max-width:620px;font-weight:600;font-size:15px"><span id="l-cap"></span></div>
+<details class="panel menu" id="menuL"><summary data-i18n="menu">Options</summary><div class="mbody">
+ <label><span data-i18n="lGhost">Transparent hulls</span><input type="checkbox" id="l-ghost"></label>
+ <label><span data-i18n="lWave">Waves</span><select id="l-wave"><option value="0.5" data-i18n="wS">small</option><option value="1" selected data-i18n="wM">medium</option><option value="1.6" data-i18n="wL">large</option></select></label>
+ <label><span data-i18n="speed">Speed</span><select id="l-speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+ <button id="l-auto" class="on" data-i18n="auto">Auto camera</button>
+ <label><span data-i18n="lang">Language</span><select class="lang"></select></label>
+ <div class="note" data-i18n="note">Schematic model: shapes and proportions are simplified.</div>
+</div></details>
+<div class="panel" id="l-bar"><div class="row"><button id="l-play" aria-label="Play">▶</button><input type="range" id="l-seek" min="0" value="0" style="flex:1;min-width:140px;accent-color:var(--acc)"><span id="l-tm" style="color:var(--mut);min-width:80px;text-align:right"></span>
+ <select id="l-steps" aria-label="Steps"><option value="0" data-i18n="lAbove">Above water</option><option value="4.8" data-i18n="lLaunch">Lowering</option><option value="9.3" data-i18n="lAfloat">Afloat</option><option value="13.4" data-i18n="lThr">Thrusters</option><option value="20" data-i18n="lRun">Underway</option><option value="32" data-i18n="lView">Overview</option></select></div></div>
 </div>
-<div class="panel" id="l-bar" style="left:12px;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px">
- <div class="row"><button id="l-play">▶</button><input type="range" id="l-seek" min="0" value="0" style="flex:1;min-width:140px;accent-color:var(--acc)"><span id="l-tm" style="color:var(--mut);min-width:90px;text-align:right"></span>
-  <select id="l-speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><button id="l-auto" class="on">авто-камера</button></div>
- <div class="row"><button data-lt="0">Над водою</button><button data-lt="4.8">Спуск</button><button data-lt="9.3">Поплив</button><button data-lt="13.4">Двигуни</button><button data-lt="20">Хід</button><button data-lt="32">Огляд</button></div>
-</div></div>
-<div class="panel keep" id="tabs"><button class="tab on" data-mode="asm">Складання</button><button class="tab" data-mode="lau">Спуск на воду</button></div>
+
+<div class="panel keep" id="tabs"><button class="tab on" data-mode="asm" data-i18n="tabAsm">Assembly</button><button class="tab" data-mode="lau" data-i18n="tabLau">Launch</button></div>
 <script type="module" src="app.js"></script></body></html>

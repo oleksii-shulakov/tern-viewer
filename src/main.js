@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {makeThruster} from './thruster.js';
 import * as launch from './launch.js';
+import {t as tr,tt,initI18n} from './i18n.js';
 const DUR=54, $=id=>document.getElementById(id);
 const CAPTURE=new URLSearchParams(location.search).has('capture');
 if(CAPTURE) document.body.classList.add('capture');
+initI18n();
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:CAPTURE});
 renderer.setPixelRatio(CAPTURE?1:Math.min(devicePixelRatio||1,2));
@@ -48,16 +50,35 @@ function setup(man,buf){
 }
 window.__scene=Promise.all([fetch('scene.json').then(r=>r.json()),fetch('scene.b64.txt').then(r=>r.text()).then(t=>{const bin=atob(t),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer})]).then(([man,buf])=>({man,buf}));
 const sd=await window.__scene;const S=setup(sd.man,sd.buf);
-{const th=makeThruster(22);th.group.position.set(612,0,-38);th.prop.rotation.x=.4;root.add(th.group);}
+{const th=makeThruster(34);th.group.position.set(135,0,-38);th.group.rotation.z=Math.PI;th.prop.rotation.x=.4;root.add(th.group);}   // motor at the stern (X≈0 end), prop facing aft
 const {P}=S;
+// calmer palette: supports neutral grey, battery supports darker
+for(const n of ['rib438','rib540']) P[n].material.color.set(0xaeb6c0);
+for(const n of ['packrib170','packrib270','packrib350','packrib415']) P[n].material.color.set(0x6b7380);
+// ---------- wires & antennas (global frame, mm) ----------
+const wiresA=[],wiresB=[];
+function wire(pts,r,c,grp){const cv=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)),false,'centripetal');
+  const m=new THREE.Mesh(new THREE.TubeGeometry(cv,Math.max(48,pts.length*16),r,8,false),new THREE.MeshStandardMaterial({color:c,roughness:.5,metalness:0,transparent:true,opacity:0}));
+  m.visible=false;root.add(m);grp.push(m);return m;}
+// power: control module -> battery end
+wire([[450,-66,82],[450,-69,70],[443,-50,53],[436,-32,49],[428,-18,52],[420,-8,56]],1.7,0xff4d4d,wiresA);
+wire([[460,-66,82],[460,-69,68],[450,-48,50],[440,-30,46],[430,-16,49],[420,-12,55]],1.7,0x6b7380,wiresA);
+// motor: control module -> stern thruster, along the hull floor
+wire([[488,-66,82],[490,-69,66],[486,-58,40],[470,-44,20],[440,-38,12],[380,-36,11],[300,-36,11],[220,-36,11],[172,-33,10],[158,-22,5],[160,-8,-12],[162,-1,-30],[161,0,-37]],2.3,0xffc83d,wiresA);
+// antenna cables + antennas on deck (appear after the lid is closed)
+wire([[507,-52,83],[509,-56,96],[522,-55,112],[556,-44,118],[580,-33,124],[584,-30,130]],1.1,0xe3e8ee,wiresB);
+wire([[519,-52,83],[521,-57,95],[536,-56,110],[570,-46,117],[596,-34,124],[600,-30,130]],1.1,0xe3e8ee,wiresB);
+{const mw=new THREE.MeshStandardMaterial({color:0xe3e8ee,roughness:.4,metalness:.1,transparent:true,opacity:0}),mb=new THREE.MeshStandardMaterial({color:0x2b2f36,roughness:.5,transparent:true,opacity:0});
+ for(const ax of [584,600]){
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(4.5,5.5,5,24),mb),whip=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.8,90,12),mw),tip=new THREE.Mesh(new THREE.SphereGeometry(2.4,12,8),mw);
+  for(const m of [base,whip,tip]){m.rotation.x=Math.PI/2;m.visible=false;root.add(m);wiresB.push(m)}
+  base.position.set(ax,-30,130.5);whip.position.set(ax,-30,177);tip.position.set(ax,-30,222);}}
 // ---------- UI state ----------
-const ui={hull:'ghost',lid:true,pack:true,xray:true,auto:true};
+const ui={hull:'ghost',lid:true,pack:true,wires:true,xray:true,auto:true};
 function setOp(me,v){ // v 0..1 multiplier
   const o=me.userData.base*v; const m=me.material; m.opacity=o; m.transparent=o<.999; m.depthWrite=o>.6; me.visible=o>.01;
 }
-const CAP=[[0,'Корпус V23 (прозорий): АКБ 4S6P стоїть на ребрах x170…415'],[3.6,'1 · Вклеюємо нові ребра x438 і x540 (колиски Ø67)'],[9,'2 · Плата з Pixhawk, RFD868x і RP4TD заходить у трубу по напрямних'],
- [14.3,'3 · Кришка: підхід і закручування (≈2,3 оберта)'],[19,'4 · Бокс опускається в проріз по центру'],[25.6,'5 · Зсув на 17 мм убік від борту з рознімачами'],[28.8,'6 · Опускання в колиски ребер (далі стяжки 3,6×300)'],
- [31,'7 · Ответні рознімачі: GX16 ×2 (вільно 46 мм) і SMA ×2 (32 мм)'],[34.8,'8 · Кришка корпусу на місці'],[41,'Готово · крутіть мишкою, повзунок — перемотування']];
+const CAPT=[0,3.6,9,14.3,19,25.6,28.8,31,34.8,38,41], STEPT=[0,3.6,9,14.3,19,31,34.8,41];
 // ---------- animation ----------
 function apply(t){
   const {unit,sledG,capG,gxG,smaG}=S;
@@ -88,6 +109,9 @@ function apply(t){
   const h=ui.hull; setOp(P.hull,h==='hidden'?0:h==='solid'?1:.13/P.hull.userData.base*P.hull.userData.base); S.hullEdges.visible=h==='ghost';
   P.hull.material.opacity=h==='solid'?1:h==='hidden'?0:.13; P.hull.material.transparent=h!=='solid'; P.hull.material.depthWrite=h==='solid'; P.hull.visible=h!=='hidden';
   for(const n of ['packrib170','packrib270','packrib350','packrib415','packplate','cells','bms']) setOp(P[n],ui.pack?1:0);
+  const wo=ui.wires?clamp((t-33.6)/1):0, ao=ui.wires?clamp((t-37.6)/1.2):0;
+  for(const w of wiresA){w.material.opacity=wo;w.visible=wo>.01;}
+  for(const w of wiresB){w.material.opacity=ao;w.visible=ao>.01;}
 }
 // ---------- camera ----------
 const K=[[0,-25,22,900,373,0,70],[3.6,-20,26,760,373,0,70],[6,-20,30,430,490,0,40],[9,18,24,400,494,0,195],[13,35,20,340,494,0,195],[17,48,22,310,520,0,205],
@@ -108,21 +132,22 @@ function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setS
 addEventListener('resize',resize);
 controls.addEventListener('start',()=>{if(ui.auto){ui.auto=false;syncUI();}});
 function render(){ apply(t); if(ui.auto) camAt(t); controls.update(); renderer.render(scene,camera);
-  const c=[...CAP].reverse().find(x=>t>=x[0]); $('cap').textContent=c?c[1]:''; $('seek').value=t*100; $('tm').textContent=t.toFixed(1)+' / '+DUR+' с'; }
+  let ci=-1;CAPT.forEach((x,i)=>{if(t>=x)ci=i}); $('cap').textContent=ci>=0?tt('capA',ci):'';
+  {let si=0;STEPT.forEach((x,i)=>{if(t>=x)si=i});const sel=$('steps');if(document.activeElement!==sel&&sel.selectedIndex!==si)sel.selectedIndex=si;} $('seek').value=t*100; $('tm').textContent=t.toFixed(1)+' / '+DUR+' '+tr('sec'); }
 function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;
   if(mode!=='asm'){requestAnimationFrame(tick);return}
   if(playing){t+=dt*speed; if(t>=DUR){t=DUR;playing=false;syncUI();}}
   render(); requestAnimationFrame(tick);}
 function syncUI(){ $('play').textContent=playing?'⏸':'▶'; $('autocam').classList.toggle('on',ui.auto);
   document.querySelectorAll('[data-hull]').forEach(b=>b.classList.toggle('on',b.dataset.hull===ui.hull));
-  for(const k of ['lid','pack','xray']) $(k).checked=ui[k]; }
+  for(const k of ['lid','pack','wires']) $(k).checked=ui[k]; }
 $('play').onclick=()=>{ if(t>=DUR-.01) t=0; playing=!playing; syncUI(); };
 $('seek').max=DUR*100; $('seek').oninput=e=>{t=e.target.value/100;};
 $('speed').onchange=e=>{speed=+e.target.value;};
 $('autocam').onclick=()=>{ui.auto=!ui.auto;syncUI();};
 document.querySelectorAll('[data-hull]').forEach(b=>b.onclick=()=>{ui.hull=b.dataset.hull;syncUI();});
-for(const k of ['lid','pack','xray']) $(k).onchange=e=>{ui[k]=e.target.checked;};
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{t=+b.dataset.t;ui.auto=true;syncUI();});
+for(const k of ['lid','pack','wires']) $(k).onchange=e=>{ui[k]=e.target.checked;};
+$('steps').onchange=e=>{t=+e.target.value;ui.auto=true;syncUI();e.target.blur();};
 let mode='asm';
 async function setMode(m){mode=m;document.body.dataset.mode=m;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
   if(m==='lau'){await launch.init(CAPTURE);launch.setActive(true)}else{launch.setActive(false);resize()}}
